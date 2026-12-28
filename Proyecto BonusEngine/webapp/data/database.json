@@ -1,0 +1,16 @@
+{
+  "agentes": [
+    {
+      "id": "EMP_001",
+      "nombre": "Agent_Demo_01",
+      "coordinador": "Supervisor_Alpha",
+      "bono": 350
+    },
+    {
+      "id": "EMP_002",
+      "nombre": "Agent_Demo_02",
+      "coordinador": "Supervisor_Beta",
+      "bono": 420
+    }
+  ]
+}

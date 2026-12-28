@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BonusEngine - Sistema Web de Modelos y Bonos Kestrel Telecom</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="brand">
+      <div class="logo-badge">NC</div>
+      <div class="brand-text">
+        <h1>BonusEngine &bull; Kestrel Telecom Performance Bonus</h1>
+        <p>Motor de Liquidación y Simulación en Vivo para Supervisores y Directores</p>
+      </div>
+    </div>
+
+    <div class="campaign-nav">
+      <div class="select-wrapper">
+        <select id="campaign-select" title="Seleccionar Modelo / SubLOB">
+          <!-- Populated by JS -->
+        </select>
+      </div>
+      <span id="badge-modified" class="badge-tag badge-modified" style="display: none;">
+        ✏️ Modelo Personalizado
+      </span>
+      <button id="btn-show-duplicates" class="btn btn-dup-alert" style="display: none;" title="Ver agentes duplicados en el sistema">
+        ⚠️ <span id="dup-count-badge">0</span> Duplicados
+      </button>
+    </div>
+
+    <div class="header-actions">
+      <button id="btn-recalc" class="btn btn-primary" title="Recalcular métricas de todos los agentes">
+        🔄 Recalcular
+      </button>
+      <button id="btn-save" class="btn btn-success" title="Guardar parámetros y agentes modificados en el servidor local">
+        💾 Guardar
+      </button>
+      <button id="btn-reset" class="btn btn-warning" title="Restaurar a los valores originales del Excel">
+        ↩️ Restaurar
+      </button>
+      <button id="btn-export" class="btn btn-secondary" title="Exportar la tabla actual a Excel">
+        📥 Exportar Excel
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main>
+
+    <!-- Executive KPI Summary Cards -->
+    <section class="kpi-grid">
+      <div class="kpi-card blue">
+        <span class="kpi-title">Headcount Evaluado (CE)</span>
+        <span id="kpi-headcount" class="kpi-value">0</span>
+        <span class="kpi-sub">Total de agentes activos en plantilla</span>
+      </div>
+
+      <div class="kpi-card green">
+        <span class="kpi-title">Agentes Comisionantes</span>
+        <span id="kpi-comisionantes" class="kpi-value">0 (0%)</span>
+        <span class="kpi-sub">Cumplen Gateway y Umbral de Entrada</span>
+      </div>
+
+      <div class="kpi-card orange">
+        <span class="kpi-title">Bolsa Total de Desempeño</span>
+        <span id="kpi-bolsa-total" class="kpi-value">$ 0</span>
+        <span class="kpi-sub">Presupuesto total liquidado en el periodo</span>
+      </div>
+
+      <div class="kpi-card purple">
+        <span class="kpi-title">Bono Promedio</span>
+        <span id="kpi-promedio" class="kpi-value">$ 0</span>
+        <span class="kpi-sub">Por agente comisionante activo</span>
+      </div>
+    </section>
+
+    <!-- Model Configuration (Colores y Reglas) -->
+    <section class="model-section">
+      <div class="model-header" onclick="toggleModelSection()">
+        <h2>
+          <span>⚙️ Parámetros del Modelo de Bonificación</span>
+          <span style="font-size:0.8rem; font-weight:normal; color:#64748b;">(Modificable por Supervisores y Directores &bull; Recálculo en tiempo real)</span>
+        </h2>
+        <span id="model-toggle-icon" style="font-size: 1.2rem; color: #64748b;">▼</span>
+      </div>
+
+      <div id="model-blocks-container" class="model-blocks-grid">
+        
+        <!-- 1. Metadata Block (Azul) -->
+        <div class="model-block">
+          <div class="block-title meta">
+            <span>📋 Metadatos & Bono Base</span>
+            <span class="badge-tag" style="background: rgba(255,255,255,0.2); color:white;">Base</span>
+          </div>
+          <div class="block-body">
+            <div class="form-group">
+              <label>Bono Base Fijo ($ COP / PEN)</label>
+              <input type="number" id="input-bono-base" class="form-control" step="1000" style="font-size:1.1rem; color:#0284c7;">
+            </div>
+            <div style="font-size:0.75rem; color:#475569; display:grid; grid-template-columns: 1fr 1fr; gap:0.4rem; margin-top:0.75rem; background:#f1f5f9; padding:0.6rem; border-radius:6px;">
+              <div><strong>Cliente:</strong> <span id="meta-cliente">Kestrel Telecom</span></div>
+              <div><strong>LOB:</strong> <span id="meta-lob">MASS_NLM</span></div>
+              <div><strong>SubLOB:</strong> <span id="meta-sublob">-</span></div>
+              <div><strong>Periodo:</strong> <span id="meta-periodo">Octubre 2026</span></div>
+              <div style="grid-column: span 2;"><strong>Antigüedad:</strong> <span id="meta-antiguedad">Todas</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Gateway Block (Púrpura / Azul Oscuro) -->
+        <div class="model-block">
+          <div class="block-title gateway">
+            <span>🔒 Gateway (Candado de Entrada)</span>
+            <span class="badge-tag" style="background: rgba(255,255,255,0.2); color:white;">Requisito</span>
+          </div>
+          <div class="block-body">
+            <div class="form-group">
+              <label>KPI Liberador</label>
+              <input type="text" id="gw-kpi" class="form-control" readonly style="background:#f8fafc;">
+            </div>
+            <div class="row-inputs">
+              <div style="flex:1;">
+                <label>Condición</label>
+                <select id="gw-operador" class="form-control" style="min-width:auto;">
+                  <option value=">=">&gt;= (Mayor o igual)</option>
+                  <option value="<=">&lt;= (Menor o igual)</option>
+                  <option value=">">&gt; (Estricto)</option>
+                </select>
+              </div>
+              <div style="flex:1;">
+                <label>Meta Mínima</label>
+                <input type="number" id="gw-meta" class="form-control" step="1">
+              </div>
+            </div>
+            <p style="font-size:0.7rem; color:#64748b; margin-top:0.5rem;">
+              * Si no cumple la meta o tiene "Mala Praxis", no libera el esquema de bonos.
+            </p>
+          </div>
+        </div>
+
+        <!-- 3. Umbrales Block (Verde Esmeralda) -->
+        <div class="model-block">
+          <div class="block-title umbral">
+            <span>🎯 Umbrales de Calificación</span>
+            <span id="umbral-kpi-name" class="badge-tag" style="background: rgba(255,255,255,0.2); color:white;">FCR7D</span>
+          </div>
+          <div class="block-body" id="tiers-container">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- 4. Modificadores Block (Rojo Coral) -->
+        <div class="model-block">
+          <div class="block-title mod">
+            <span>⚠️ Modificadores (Penalizaciones)</span>
+            <span class="badge-tag" style="background: rgba(255,255,255,0.2); color:white;">Descuentos</span>
+          </div>
+          <div class="block-body" id="mods-container">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- 5. Pagos Unitarios Ventas (Amarillo / Dorado) -->
+        <div class="model-block" style="grid-column: span 1;">
+          <div class="block-title ventas">
+            <span>🛒 Pagos Unitarios por Ventas</span>
+            <span class="badge-tag" style="background: rgba(255,255,255,0.2); color:white;">Comisiones</span>
+          </div>
+          <div class="block-body" id="ventas-container" style="max-height: 280px; overflow-y: auto;">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Table Section (Las Métricas) -->
+    <section class="table-section">
+      <div class="table-toolbar">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="search-input" placeholder="Buscar por agente, ID BMS o Citrix...">
+        </div>
+
+        <div class="filter-group">
+          <select id="supervisor-filter" style="min-width: 220px;">
+            <option value="">Todos los Coordinadores</option>
+          </select>
+
+          <select id="status-filter" style="min-width: 180px;">
+            <option value="todos">Todos los Estados</option>
+            <option value="comisionantes">Solo Comisionantes (> $0)</option>
+            <option value="bloqueados">Solo Bloqueados Gateway</option>
+            <option value="penalizados">Con Penalizaciones</option>
+            <option value="duplicados">⚠️ Solo Agentes Duplicados</option>
+          </select>
+
+          <button id="btn-add-agent" class="btn btn-primary" title="Agregar agente a este modelo">
+            ➕ Agregar Agente
+          </button>
+        </div>
+
+        <div id="table-count-label" style="font-size:0.8rem; font-weight:600; color:#64748b;">
+          Cargando agentes...
+        </div>
+      </div>
+
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Agente & Citrix</th>
+              <th>ID BMS</th>
+              <th>Coordinador</th>
+              <th>Split</th>
+              <th style="text-align:center;">Gateway</th>
+              <th style="text-align:right;">FCR %</th>
+              <th style="text-align:right;">Parcial Esquema</th>
+              <th style="text-align:right;">Total Ventas</th>
+              <th style="text-align:right;">Penalizaciones</th>
+              <th style="text-align:right;">Bono Final ($ COP)</th>
+              <th style="text-align:center;">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="agents-table-body">
+            <!-- Populated by JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal: Agregar Agente -->
+  <div id="modal-add-agent" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>➕ Agregar Agente al Modelo Actual</h3>
+        <button class="modal-close" onclick="closeModal('modal-add-agent')">&times;</button>
+      </div>
+      <div class="modal-body">
+        
+        <!-- Live Duplicity Alert Banner inside Modal -->
+        <div id="add-agent-dup-alert" class="dup-conflict-box" style="display: none;">
+          <div class="dup-conflict-header">
+            <span>⚠️ ATENCIÓN: AGENTE YA REGISTRADO EN OTRO MODELO</span>
+          </div>
+          <p id="add-agent-dup-desc" style="font-size:0.8rem; color:#742a2a; margin-bottom:0.5rem;"></p>
+          <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <label style="font-size: 0.8rem; font-weight: 700; color: #9b2c2c; cursor: pointer;">
+              <input type="checkbox" id="check-transfer-agent">
+              Transferir agente (Remover automáticamente del otro modelo para evitar duplicidad)
+            </label>
+          </div>
+        </div>
+
+        <form id="form-add-agent" onsubmit="event.preventDefault(); submitAddAgent();">
+          <div class="row-inputs">
+            <div class="form-group" style="flex: 2;">
+              <label>Nombre Completo del Agente *</label>
+              <input type="text" id="add-nombre" class="form-control" required placeholder="Ej. Camilo Andrés Vargas">
+            </div>
+            <div class="form-group" style="flex: 1;">
+              <label>ID BMS *</label>
+              <input type="text" id="add-bms" class="form-control" required placeholder="Ej. 6239912" oninput="checkAgentDuplicityLive(this.value, document.getElementById('add-citrix').value)">
+            </div>
+          </div>
+
+          <div class="row-inputs">
+            <div class="form-group" style="flex: 1;">
+              <label>Usuario Citrix *</label>
+              <input type="text" id="add-citrix" class="form-control" required placeholder="Ej. cvarga23" oninput="checkAgentDuplicityLive(document.getElementById('add-bms').value, this.value)">
+            </div>
+            <div class="form-group" style="flex: 1.5;">
+              <label>Coordinador / Supervisor *</label>
+              <input type="text" id="add-coordinador" class="form-control" required placeholder="Ej. Ops_Member_1228">
+            </div>
+            <div class="form-group" style="flex: 1;">
+              <label>Split / Campaña</label>
+              <input type="text" id="add-split" class="form-control" placeholder="Ej. MASS UNIT_A">
+            </div>
+          </div>
+
+          <hr style="margin: 1rem 0; border: none; border-top: 1px solid #e2e8f0;">
+
+          <h4 style="font-size: 0.85rem; font-weight: 700; margin-bottom: 0.75rem; color: #334155;">
+            📊 Métricas de Desempeño del Agente
+          </h4>
+
+          <div class="row-inputs">
+            <div class="form-group" style="flex: 1;">
+              <label>Llamadas Contestadas</label>
+              <input type="number" id="add-llamadas" class="form-control" value="350" step="1">
+            </div>
+            <div class="form-group" style="flex: 1;">
+              <label>FCR 7D (Decimal, ej 0.72 = 72%)</label>
+              <input type="number" id="add-fcr" class="form-control" value="0.72" step="0.005">
+            </div>
+            <div class="form-group" style="flex: 1;">
+              <label>Calidad</label>
+              <select id="add-calidad" class="form-control" style="min-width:auto;">
+                <option value="Cumple">Cumple</option>
+                <option value="Mala Praxis">Mala Praxis</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row-inputs">
+            <div class="form-group" style="flex: 1;">
+              <label>% Ausentismo Ácido (ej 0.12)</label>
+              <input type="number" id="add-abs" class="form-control" value="0.10" step="0.01">
+            </div>
+            <div class="form-group" style="flex: 1;">
+              <label>% Transferencias (ej 0.045)</label>
+              <input type="number" id="add-tx" class="form-control" value="0.045" step="0.005">
+            </div>
+            <div class="form-group" style="flex: 1;">
+              <label>Delta</label>
+              <input type="number" id="add-delta" class="form-control" value="1.5" step="0.1">
+            </div>
+          </div>
+
+          <div class="row-inputs">
+            <div class="form-group" style="flex: 1;">
+              <label>Ventas Fijo (Unds)</label>
+              <input type="number" id="add-v-fijo" class="form-control" value="0" min="0">
+            </div>
+            <div class="form-group" style="flex: 1;">
+              <label>Ventas Móvil (Unds)</label>
+              <input type="number" id="add-v-movil" class="form-control" value="0" min="0">
+            </div>
+            <div class="form-group" style="flex: 1;">
+              <label>Altas TV (Unds)</label>
+              <input type="number" id="add-v-tv" class="form-control" value="0" min="0">
+            </div>
+            <div class="form-group" style="flex: 1;">
+              <label>Canjes (Unds)</label>
+              <input type="number" id="add-v-canje" class="form-control" value="0" min="0">
+            </div>
+          </div>
+
+          <input type="hidden" id="add-transfer-from-id">
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-add-agent')">Cancelar</button>
+        <button type="button" class="btn btn-primary" onclick="submitAddAgent()">➕ Guardar y Agregar Agente</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Editar Agente / Reasignar Coordinador -->
+  <div id="modal-edit-agent" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>✏️ Editar Agente / Reasignar Coordinador</h3>
+        <button class="modal-close" onclick="closeModal('modal-edit-agent')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="form-edit-agent" onsubmit="event.preventDefault(); submitEditAgent();">
+          <input type="hidden" id="edit-agent-index">
+
+          <div class="row-inputs">
+            <div class="form-group" style="flex: 2;">
+              <label>Nombre del Agente</label>
+              <input type="text" id="edit-nombre" class="form-control" required>
+            </div>
+            <div class="form-group" style="flex: 1;">
+              <label>ID BMS</label>
+              <input type="text" id="edit-bms" class="form-control" required>
+            </div>
+          </div>
+
+          <div class="row-inputs">
+            <div class="form-group" style="flex: 1;">
+              <label>Citrix</label>
+              <input type="text" id="edit-citrix" class="form-control" required>
+            </div>
+            <div class="form-group" style="flex: 1.5;">
+              <label>Coordinador / Supervisor Asignado *</label>
+              <input type="text" id="edit-coordinador" class="form-control" required style="font-weight:700; color:#0284c7;">
+            </div>
+            <div class="form-group" style="flex: 1;">
+              <label>Split</label>
+              <input type="text" id="edit-split" class="form-control">
+            </div>
+          </div>
+
+          <hr style="margin: 1rem 0; border: none; border-top: 1px solid #e2e8f0;">
+
+          <div class="row-inputs">
+            <div class="form-group" style="flex: 1;">
+              <label>Llamadas Contestadas</label>
+              <input type="number" id="edit-llamadas" class="form-control">
+            </div>
+            <div class="form-group" style="flex: 1;">
+              <label>FCR 7D</label>
+              <input type="number" id="edit-fcr" class="form-control" step="0.005">
+            </div>
+            <div class="form-group" style="flex: 1;">
+              <label>Calidad</label>
+              <select id="edit-calidad" class="form-control" style="min-width:auto;">
+                <option value="Cumple">Cumple</option>
+                <option value="Mala Praxis">Mala Praxis</option>
+              </select>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-edit-agent')">Cancelar</button>
+        <button type="button" class="btn btn-primary" onclick="submitEditAgent()">💾 Guardar Cambios</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Auditoría Global de Duplicados -->
+  <div id="modal-duplicates-list" class="modal-overlay">
+    <div class="modal-card" style="max-width: 750px;">
+      <div class="modal-header">
+        <h3 style="color: #dc2626;">⚠️ Auditoría Global de Agentes Duplicados</h3>
+        <button class="modal-close" onclick="closeModal('modal-duplicates-list')">&times;</button>
+      </div>
+      <div class="modal-body" id="duplicates-modal-content">
+        <!-- Populated by JS -->
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-duplicates-list')">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer>
+    <div>
+      <span class="status-dot"></span>
+      <span><strong>Servidor Local Portable Activo:</strong> 100% Autónomo sin dependencias externas ni instalación</span>
+    </div>
+    <div>
+      <span>Proyecto BonusEngine &bull; NovaCore BPO & Perú &bull; Kestrel Telecom Account</span>
+    </div>
+  </footer>
+
+  <script>
+    function toggleModelSection() {
+      const container = document.getElementById("model-blocks-container");
+      const icon = document.getElementById("model-toggle-icon");
+      if (container.style.display === "none") {
+        container.style.display = "grid";
+        icon.textContent = "▼";
+      } else {
+        container.style.display = "none";
+        icon.textContent = "▶";
+      }
+    }
+
+    function closeModal(modalId) {
+      document.getElementById(modalId).classList.remove("active");
+    }
+
+    function openModal(modalId) {
+      document.getElementById(modalId).classList.add("active");
+    }
+  </script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
